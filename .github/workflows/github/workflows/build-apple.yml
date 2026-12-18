@@ -1,0 +1,73 @@
+name: Build RetroBox iOS & tvOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apple:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract zip if uploaded as archive
+        run: |
+          if [ -f "RetroBox-Apple-iOS-tvOS.zip" ] && [ ! -f "project.yml" ]; then
+            unzip -o RetroBox-Apple-iOS-tvOS.zip -d .
+          fi
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build RetroBox iOS (unsigned)
+        run: |
+          xcodebuild -project RetroBoxApple.xcodeproj \
+            -scheme RetroBoxiOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package RetroBox-iOS.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/RetroBox.app Payload/
+          zip -r RetroBox-iOS.ipa Payload
+          rm -rf Payload
+
+      - name: Build RetroBox tvOS (unsigned)
+        run: |
+          xcodebuild -project RetroBoxApple.xcodeproj \
+            -scheme RetroBoxtvOS \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath build/tvos \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package RetroBox-tvOS.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/tvos/Build/Products/Release-appletvos/RetroBoxTV.app Payload/
+          zip -r RetroBox-tvOS.ipa Payload
+          rm -rf Payload
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroBox-iOS-IPA
+          path: RetroBox-iOS.ipa
+          retention-days: 30
+
+      - name: Upload tvOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroBox-tvOS-IPA
+          path: RetroBox-tvOS.ipa
+          retention-days: 30
